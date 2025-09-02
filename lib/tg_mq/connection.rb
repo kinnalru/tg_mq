@@ -9,7 +9,7 @@ module TgMq
 
     # curl -X POST -H 'Content-Type: application/json' -d '{"chat_id": "-1002782239054", "text": "This is a test from curl", "disable_notification": true}' https://api.telegram.org/bot XX:YY/sendMessage
 
-    # curl -X GET -H 'Content-Type: application/json' https://api.telegram.org/XX:YY/getUpdates
+    # curl -X GET -H 'Content-Type: application/json' https://api.telegram.org/botXX:YY/getUpdates
 
     RAW_MAX_SIZE = 3057
 
@@ -46,6 +46,22 @@ module TgMq
         end
 
         @ready.pop(timeout: timeout)
+      end
+
+      def close(&cb)
+        chunk = nil
+        @mx.synchronize do
+          chunk = @buffer unless @buffer.empty?
+          chunk.instance_variable_set('@_cbs', @cbs)
+          @buffer = ''
+          @cbs = []
+        end
+
+        @ready.push(chunk) if chunk
+
+        chunk = TgMq::Frame::CLOSE_MSG
+        chunk.instance_variable_set('@_cbs', [cb])
+        @ready.push(chunk)
       end
     end
 
@@ -84,6 +100,10 @@ module TgMq
 
     def stopped?
       @stopped
+    end
+
+    def close(&cb)
+      @buffer.close(&cb)
     end
 
     def stop(timeout = 2)
@@ -129,7 +149,7 @@ module TgMq
 
           if (data = @input_shaper.pushdata(text))
             decoded = Base64.strict_decode64(data)
-            logger.debug "Receive payload: of #{decoded.size} bytes"
+            logger.debug "Receive payload[#{decoded.last(5)}]: of #{decoded.size} bytes"
             block.call(decoded)
           end
         end

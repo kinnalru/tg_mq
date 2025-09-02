@@ -6,6 +6,8 @@ module TgMq
     END_MSG = ':wgt'
     END_RX = /#{END_MSG}$/
 
+    CLOSE_MSG='EOF'
+
     attr_reader :seq, :msg_id, :num, :chunk, :callback
 
     def initialize(seq, msg_id, num, chunk)

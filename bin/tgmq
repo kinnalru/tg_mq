@@ -17,15 +17,13 @@ end
   itoken: nil,
   otoken: nil,
   channel: nil,
-  input:   '-',
-  output:  '-',
+  input: '-',
+  output: '-',
   log_level: ENV.fetch('LOG_LEVEL', ::Logger::INFO)
 }
 
 # tgmq --it XX1:YY1 --ot XX1:YY2 -c -1002782239054 -d
 # tgmq --ot XX1:YY1 --it XX1:YY2 -c -1002782239054 -d
-
-
 
 # tgmq --it XX1:YY1 --ot XX1:YY2 -c -1002782239054 -d -i 3333
 # tgmq --ot XX1:YY1 --it XX1:YY2 -c -1002782239054 -d -o 22
@@ -66,7 +64,7 @@ parser = OptionParser.new do |o|
 end
 @args = parser.parse!
 
-TgMq.config.logger.debug @opts 
+# TgMq.config.logger.debug @opts
 
 class Port
 end
@@ -83,16 +81,16 @@ class TcpSrc < Port
 
   def read
     @server ||= TCPServer.new @port
-    @socket ||= begin 
+    @socket ||= begin
       a = @server.accept
-      TgMq.config.logger.debug "SRV accept"
+      TgMq.config.logger.debug 'SRV accept'
       a
     end
     TgMq.config.logger.debug "SRV read from: #{@socket}"
     @socket.readpartial(3057)
   end
 
-  def write data
+  def write(data)
     @server ||= TCPServer.new @port
     @socket ||= @server.accept
     TgMq.config.logger.debug "SRV write to: #{@socket}"
@@ -121,7 +119,7 @@ class TcpDst < Port
     @socket.readpartial(3057)
   end
 
-  def write data
+  def write(data)
     @socket ||= TCPSocket.new 'localhost', @port
     @socket&.write(data)
     @socket&.flush
@@ -148,7 +146,7 @@ class StdPort < Port
     @stream.readpartial(3057)
   end
 
-  def write data
+  def write(data)
     @stream.write(data)
     @stream.flush
   end
@@ -160,15 +158,12 @@ class StdPort < Port
 end
 
 if @opts[:input] == '-' && @opts[:output] == '-'
-  #TgMq.config.logger.debug "STDIN/STDOUT"
   $input = StdPort.new(STDIN)
   $output = StdPort.new(STDOUT)
 elsif @opts[:input] != '-'
-  #TgMq.config.logger.debug "read #{@opts[:input].to_i}"
   $input = TcpSrc.new(@opts[:input].to_i)
   $output = $input
 elsif @opts[:input] == '-' && @opts[:output] != '-'
-  #TgMq.config.logger.debug "write #{@opts[:output].to_i}"
   $output = TcpDst.new(@opts[:output].to_i)
   $input = $output
 end
@@ -187,8 +182,6 @@ def terminate_now(msq = 'Quitting')
 
   $terminate = true
   warn("#{msq} gracefully...")
-  #STDOUT.flush
-  #STDIN.close
   $output.flush
   $input.close
   $conn.stop
@@ -207,15 +200,13 @@ Signal.trap 'INT' do
   end
 end
 
-
-
 reader = Thread.new(control_queue) do |q, _c|
-  #STDIN.binmode
   loop do
-    #q.push([:in, STDIN.readpartial(3057)])
     q.push([:in, $input.read])
+    TgMq.config.logger.debug '...loop read...'
   rescue EOFError
-    q.push([:in, 'EOF', proc { q.push(:terminate) }])
+    TgMq.config.logger.debug '...loop read EOF...'
+    q.push([:close, 'EOF', proc { q.push(:terminate) }])
     break
   end
 rescue StandardError
@@ -223,27 +214,32 @@ rescue StandardError
 end
 
 remote = Thread.new(queue, conn) do |q, c|
-  #STDOUT.binmode
   c.subscribe! { |line| q.push([:out, line]) }
 end
 
 loop do
   cmd, data, cb = queue.deq(timeout: 1)
+  # STDERR.puts "MAIN LOOP: #{cmd}:#{data&.size.inspect}"
   if cmd == :terminate || $terminate
+    # STDERR.puts "MAIN LOOP: terminating..."
     terminate_now
     break
   end
 
-  next if cmd.nil?
+  if cmd.nil?
+    # STDERR.puts "MAIN LOOP: skip..."
+  end
 
   if cmd == :in
+    #TgMq.config.logger.debug "MAIN LOOP[IN]: equeue. #{data.size} cb:#{cb.inspect}"
     cb ? conn.enqueue_message(data, &cb) : conn.enqueue_message(data)
+  elsif cmd == :close
+    #TgMq.config.logger.debug "MAIN LOOP[IN]: close cb:#{cb.inspect}"
+    conn.close(&cb)
   elsif cmd == :out
     if data.strip == 'EOF'
       terminate_now
     else
-      #STDOUT.write(data)
-      #STDOUT.flush
       $output.write(data)
     end
   end
