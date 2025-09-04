@@ -58,24 +58,17 @@ sys     0m0,133s
 Первый терминал:
 
 ```bash
-
-$ bundle exec bin/tgmq -s --it "TOKEN1"  --ot "TOKEN2" -c "-123CHANNEL321"
-Quitting gracefully...
-
-real    2m22,793s
-user    0m1,682s
-sys     0m0,126s
+$ bundle exec bin/tgmq -s --it "TOKEN1"  --ot "TOKEN2" -c "-123CHANNEL321" -i 2222
 ```
 
-
-Второй терминал (токены наоборот):
+SSH-клиент:
 
 ```bash
-$ time bundle exec bin/tgmq -s --ot "TOKEN2  --it "TOKEN1" -c "-123CHANNEL321" | pv -ab > /tmp/test/received.jpg
-Quitting gracefully...
-66,5KiB ( 469  B/s)
+ssh root@localhost -p 2222
+```
 
-real    2m24,958s
-user    0m1,612s
-sys     0m0,133s
+Второй терминал (токены наоборот) и SSH-сервер:
+
+```bash
+$ time bundle exec bin/tgmq -s --ot "TOKEN2  --it "TOKEN1" -c "-123CHANNEL321" -o 22
 ```
