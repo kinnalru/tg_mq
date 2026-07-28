@@ -19,7 +19,8 @@ end
   channel: nil,
   input: '-',
   output: '-',
-  log_level: ENV.fetch('LOG_LEVEL', ::Logger::INFO)
+  log_level: ENV.fetch('LOG_LEVEL', ::Logger::INFO),
+  transport: 'telegram'
 }
 
 # tgmq --it XX1:YY1 --ot XX1:YY2 -c -1002782239054 -d
@@ -60,6 +61,10 @@ parser = OptionParser.new do |o|
 
   o.on('-o OUTPUT', '--output OUTPUT', String, 'Output port. "-" for OUTPUT') do |output|
     @opts[:output] = output
+  end
+
+  o.on('-t TRANSPORT', '--transport TRANSPORT', String, 'Transport type: telegram (default) or max') do |transport|
+    @opts[:transport] = transport.downcase
   end
 end
 @args = parser.parse!
@@ -173,7 +178,14 @@ TgMq.configure do |config|
   config.logger.level = @opts[:log_level]
 end
 
-$conn = conn = TgMq::Connection.new(itoken: @opts[:itoken], otoken: @opts[:otoken], channel: @opts[:channel])
+$conn = conn = case @opts[:transport]
+when 'max'
+  TgMq::MaxConnection.new(itoken: @opts[:itoken], otoken: @opts[:otoken], channel: @opts[:channel])
+when 'telegram', nil
+  TgMq::TelegramConnection.new(itoken: @opts[:itoken], otoken: @opts[:otoken], channel: @opts[:channel])
+else
+  abort "Unknown transport: #{@opts[:transport]}. Supported: telegram, max"
+end
 
 control_queue = $queue = queue = SizedQueue.new(50)
 
@@ -182,10 +194,15 @@ def terminate_now(msq = 'Quitting')
 
   $terminate = true
   warn("#{msq} gracefully...")
+  puts 1
   $output.flush
+  puts 2
   $input.close
+  puts 3
   $conn.stop
+  puts 4
   $queue.push(:terminate)
+  puts 5
 end
 
 Signal.trap 'TERM' do
