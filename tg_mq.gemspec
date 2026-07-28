@@ -22,8 +22,8 @@ Gem::Specification.new do |spec|
   spec.add_runtime_dependency 'logger'
   spec.add_runtime_dependency 'timeouter'
   spec.add_runtime_dependency 'mutex_m'
+  spec.add_runtime_dependency 'base64'
   spec.add_runtime_dependency 'telegram-bot-ruby'
-  spec.add_runtime_dependency 'max_bot_api'
   spec.add_runtime_dependency 'zeitwerk'
 
   spec.add_development_dependency 'byebug'

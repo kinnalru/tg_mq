@@ -3,8 +3,8 @@ PATH
   specs:
     tg_mq (0.1.1)
       activesupport (~> 6.0)
+      base64
       logger
-      max_bot_api
       mutex_m
       telegram-bot-ruby
       timeouter
@@ -58,10 +58,6 @@ GEM
     ice_nine (0.11.2)
     json (2.12.2)
     logger (1.7.0)
-    max_bot_api (0.3.0)
-      base64 (~> 0.1)
-      faraday (~> 2.7)
-      faraday-multipart (~> 1.0)
     minitest (5.25.5)
     multipart-post (2.4.1)
     mutex_m (0.3.0)

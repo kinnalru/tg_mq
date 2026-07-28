@@ -26,19 +26,15 @@ module TgMq
     end
 
     def stop(timeout = 2)
-      puts " base stop1"
       return if @stopped
 
       close
 
       @stopped = true
 
-      puts " base stop2"
       if wait_for_termination(timeout)
-        puts " base stop3"
         true
       else
-        puts " base stop4"
         @threads.each(&:kill)
         false
       end
@@ -60,8 +56,9 @@ module TgMq
       end
     end
 
-    def subscribe!(&block)
+    def subscribe!
       raise 'Unable to subscribe: connection is stopped' if stopped?
+
       raise NotImplementedError
     end
   end

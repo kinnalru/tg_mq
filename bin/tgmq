@@ -179,13 +179,13 @@ TgMq.configure do |config|
 end
 
 $conn = conn = case @opts[:transport]
-when 'max'
-  TgMq::MaxConnection.new(itoken: @opts[:itoken], otoken: @opts[:otoken], channel: @opts[:channel])
-when 'telegram', nil
-  TgMq::TelegramConnection.new(itoken: @opts[:itoken], otoken: @opts[:otoken], channel: @opts[:channel])
-else
-  abort "Unknown transport: #{@opts[:transport]}. Supported: telegram, max"
-end
+               when 'max'
+                 TgMq::MaxConnection.new(itoken: @opts[:itoken], otoken: @opts[:otoken], channel: @opts[:channel])
+               when 'telegram', nil
+                 TgMq::TelegramConnection.new(itoken: @opts[:itoken], otoken: @opts[:otoken], channel: @opts[:channel])
+               else
+                 abort "Unknown transport: #{@opts[:transport]}. Supported: telegram, max"
+               end
 
 control_queue = $queue = queue = SizedQueue.new(50)
 
@@ -194,15 +194,17 @@ def terminate_now(msq = 'Quitting')
 
   $terminate = true
   warn("#{msq} gracefully...")
-  puts 1
   $output.flush
-  puts 2
   $input.close
-  puts 3
   $conn.stop
-  puts 4
   $queue.push(:terminate)
-  puts 5
+  $output.close
+  @write_thread_hack&.kill
+
+  Thread.new do 
+    sleep 5
+    exit(1)
+  end
 end
 
 Signal.trap 'TERM' do
@@ -226,7 +228,7 @@ reader = Thread.new(control_queue) do |q, _c|
     q.push([:close, 'EOF', proc { q.push(:terminate) }])
     break
   end
-rescue StandardError
+rescue StandardError => e
   q.push(:terminate)
 end
 
@@ -238,7 +240,6 @@ loop do
   cmd, data, cb = queue.deq(timeout: 1)
   # STDERR.puts "MAIN LOOP: #{cmd}:#{data&.size.inspect}"
   if cmd == :terminate || $terminate
-    # STDERR.puts "MAIN LOOP: terminating..."
     terminate_now
     break
   end
@@ -248,16 +249,19 @@ loop do
   end
 
   if cmd == :in
-    #TgMq.config.logger.debug "MAIN LOOP[IN]: equeue. #{data.size} cb:#{cb.inspect}"
+    # TgMq.config.logger.debug "MAIN LOOP[IN]: equeue. #{data.size} cb:#{cb.inspect}"
     cb ? conn.enqueue_message(data, &cb) : conn.enqueue_message(data)
   elsif cmd == :close
-    #TgMq.config.logger.debug "MAIN LOOP[IN]: close cb:#{cb.inspect}"
+    # TgMq.config.logger.debug "MAIN LOOP[IN]: close cb:#{cb.inspect}"
     conn.close(&cb)
   elsif cmd == :out
     if data.strip == 'EOF'
       terminate_now
     else
-      $output.write(data)
+      @write_thread_hack = Thread.new do
+        $output.write(data)
+      end
+      @write_thread_hack.join
     end
   end
 end
