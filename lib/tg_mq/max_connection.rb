@@ -113,7 +113,7 @@ module TgMq
 
           response = max_retry do
             @sended << frame.id
-            b.send_message(chat_id: @channel, text: frame.data, notify: false)
+            b.send_message(chat_id: @channel, text: frame.data)
           end
 
           puts response.inspect
@@ -121,12 +121,6 @@ module TgMq
           raise 'Unable to send message' unless response.is_a?(Hash) && response.dig(:message, :body)
 
           response.dig(:message, :body, :mid)
-
-          # pin_response = max_retry do
-          #   b.pin_message(chat_id: @channel, message_id: message_id)
-          # end
-
-          # puts pin_response.inspect
 
           begin
             frame.callback&.call(response)

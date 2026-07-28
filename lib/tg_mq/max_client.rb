@@ -23,15 +23,10 @@ module TgMq
     end
 
     # POST /messages
-    def send_message(chat_id:, text:, notify: false)
+    def send_message(chat_id:, text:)
       body = { text: text }
       TgMq.config.logger.debug "post messages (#{body})"
       request(:post, 'messages', query: { 'chat_id' => chat_id }, body: body)
-    end
-
-    # PUT /chats/{chatId}/pin
-    def pin_message(chat_id:, message_id:)
-      request(:put, "chats/#{chat_id}/pin", body: { 'message_id' => message_id })
     end
 
     # GET /updates
