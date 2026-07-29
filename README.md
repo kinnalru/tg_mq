@@ -1,9 +1,9 @@
-
-
 # TgMq
 
 Гемчик для реализации безумной идеи `SSH over Tg`.
 Теперь ещё и `SSH over Max`.
+
+> Для моего доклада "Бумные IT-идеи" https://github.com/kinnalru/rndsruby2026
 
 ## Описание
 
